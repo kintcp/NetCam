@@ -10,6 +10,7 @@ permissions:
   contents: read
 jobs:
   select-prod:
+    if: github.ref == 'refs/heads/prod'
     runs-on: ubuntu-latest
     steps:
-      - run: echo 'Select prod to build NetCam.' >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
