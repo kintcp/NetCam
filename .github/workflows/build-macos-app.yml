@@ -1,11 +1,8 @@
 name: build-macos-app
 on:
+  push:
+    branches: [prod]
   workflow_dispatch:
-    inputs:
-      testflight:
-        description: Sign, export and upload to TestFlight
-        type: boolean
-        default: false
 permissions:
   contents: read
 concurrency:
@@ -16,8 +13,6 @@ jobs:
     if: github.ref == 'refs/heads/prod'
     runs-on: macos-26
     timeout-minutes: 90
-    env:
-      RELEASE: ${{ inputs.testflight || vars.NETCAM_AUTO_TESTFLIGHT == 'true' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -39,29 +34,13 @@ jobs:
             if (!await io.which('xcodegen')) execFileSync('brew', ['install', 'xcodegen'])
             execFileSync('xcodegen', ['generate', '--spec', 'project-store.yml'])
 
-      - name: Check Release build
-        if: env.RELEASE != 'true'
-        uses: saltpi/xcodebuild@3273100851a6949ef277c3aed44de383fc3ec1d8
-        with:
-          project: NetCamStore.xcodeproj
-          scheme: NetCam
-          sdk: macosx
-          destination: generic/platform=macOS
-          action: build
-          build-settings: |
-            ARCHS=arm64
-            MEDIA_SLICE=$(SRCROOT)/.meta/vendor/NetCamAV.xcframework/macos-arm64
-            CODE_SIGNING_ALLOWED=NO
-
       - name: Import distribution certificates
-        if: env.RELEASE == 'true'
         uses: saltpi/import-codesign-certs@96ea73d9661792449daee8fdc8e7c507e70df609
         with:
           p12-zip-base64: ${{ secrets.P12_ZIP_BASE64 }}
           p12-password: ${{ secrets.P12_PASSWORD }}
 
       - name: Prepare App Store Connect key
-        if: env.RELEASE == 'true'
         id: setup
         uses: actions/github-script@ed597411d8f924073f98dfc5c65a23a2325f34cd # v8
         env:
@@ -74,7 +53,6 @@ jobs:
 
       - name: Archive and export
         id: build
-        if: env.RELEASE == 'true'
         uses: saltpi/xcodebuild@3273100851a6949ef277c3aed44de383fc3ec1d8
         with:
           project: NetCamStore.xcodeproj
@@ -95,7 +73,6 @@ jobs:
           allow-provisioning-updates: true
 
       - name: Upload TestFlight
-        if: env.RELEASE == 'true'
         uses: saltpi/upload-testflight-build@1346c2e2f59fd44dcdaf36ea17c49cbffb820196
         with:
           app-path: ${{ steps.build.outputs.pkg-path }}
