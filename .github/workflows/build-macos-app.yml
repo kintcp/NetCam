@@ -1,0 +1,15 @@
+name: build-macos-app
+on:
+  workflow_dispatch:
+    inputs:
+      testflight:
+        description: Sign, export and upload to TestFlight
+        type: boolean
+        default: false
+permissions:
+  contents: read
+jobs:
+  select-prod:
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo 'Select prod to build NetCam.' >> "$GITHUB_STEP_SUMMARY"
