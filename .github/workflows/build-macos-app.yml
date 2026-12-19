@@ -8,8 +8,55 @@ on:
         default: false
 permissions:
   contents: read
+concurrency:
+  group: netcam-macos-prod
+  cancel-in-progress: false
 jobs:
-  select-prod:
-    runs-on: ubuntu-latest
+  macos:
+    if: github.ref == 'refs/heads/prod'
+    runs-on: macos-26
+    timeout-minutes: 90
+    env:
+      RELEASE: ${{ inputs.testflight || vars.NETCAM_AUTO_TESTFLIGHT == 'true' }}
     steps:
-      - run: echo 'Select prod to build NetCam.' >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          repository: saltpi/NetCam
+          ref: main
+          token: ${{ secrets.REPO_TOKEN }}
+          persist-credentials: false
+          show-progress: false
+
+      - name: Prepare macOS build
+        run: |
+          for tool in xcodegen cmake pkg-config; do
+            command -v "$tool" >/dev/null || brew install "$tool"
+          done
+          bash .meta/ci/macos.sh
+
+      - name: Import distribution certificates
+        if: env.RELEASE == 'true'
+        uses: saltpi/import-codesign-certs@96ea73d9661792449daee8fdc8e7c507e70df609
+        with:
+          p12-zip-base64: ${{ secrets.P12_ZIP_BASE64 }}
+          p12-password: ${{ secrets.P12_PASSWORD }}
+
+      - name: Archive and export
+        if: env.RELEASE == 'true'
+        env:
+          API_KEY: ${{ secrets.APPSTORE_API_PRIVATE_KEY }}
+          KEY_ID: ${{ secrets.APPSTORE_API_KEY_ID }}
+          ISSUER_ID: ${{ secrets.APPSTORE_ISSUER_ID }}
+        run: bash .meta/ci/macos.sh export
+
+      - name: Upload TestFlight
+        if: env.RELEASE == 'true'
+        uses: saltpi/upload-testflight-build@1346c2e2f59fd44dcdaf36ea17c49cbffb820196
+        with:
+          app-path: ${{ env.NETCAM_PKG }}
+          app-type: macos
+          backend: altool
+          issuer-id: ${{ secrets.APPSTORE_ISSUER_ID }}
+          api-key-id: ${{ secrets.APPSTORE_API_KEY_ID }}
+          api-private-key: ${{ secrets.APPSTORE_API_PRIVATE_KEY }}
+          wait-for-processing: false
