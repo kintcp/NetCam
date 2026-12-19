@@ -1,11 +1,6 @@
 name: build-macos-app
 on:
   workflow_dispatch:
-    inputs:
-      testflight:
-        description: Sign, export and upload to TestFlight
-        type: boolean
-        default: false
 permissions:
   contents: read
 jobs:
